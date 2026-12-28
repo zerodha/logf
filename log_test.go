@@ -267,3 +267,17 @@ func genLogs(l Logger) {
 		l.Info("random log", "index", strconv.FormatInt(int64(i), 10))
 	}
 }
+
+func TestControlCharactersAreQuoted(t *testing.T) {
+	buf := &bytes.Buffer{}
+	l := New(Opts{Writer: buf})
+	l.Info("a\nlevel", "key\n", "b\x1b[31m", "tab", "c\td")
+	require.Equal(t, 1, bytes.Count(buf.Bytes(), []byte("\n")), "a log entry must stay on one line")
+	require.Contains(t, buf.String(), `message="a\nlevel" "key\n"="b\u001b[31m" tab="c\td"`)
+	buf.Reset()
+
+	// The color codes around a key stay as they are.
+	l = New(Opts{Writer: buf, EnableColor: true})
+	l.Info("hello", "my key", 1)
+	require.Contains(t, buf.String(), "\x1b[36mmessage\x1b[0m=hello \x1b[36m\"my key\"\x1b[0m=1")
+}

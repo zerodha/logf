@@ -269,13 +269,21 @@ func writeTimeToBuf(buf *byteBuffer, format string, lvl Level, color bool) {
 	buf.AppendByte(' ')
 }
 
-// writeStringToBuf takes key, value and additional options to write to the buffer in logfmt.
-func writeStringToBuf(buf *byteBuffer, key, val string, lvl Level, color, space bool) {
+// writeKeyToBuf writes the escaped key. The color codes around it are control
+// characters themselves, so they are not escaped.
+func writeKeyToBuf(buf *byteBuffer, key string, lvl Level, color bool) {
 	if color {
-		escapeAndWriteString(buf, getColoredKey(key, lvl))
+		buf.AppendString(colorLvlMap[lvl])
+		escapeAndWriteString(buf, key)
+		buf.AppendString(reset)
 	} else {
 		escapeAndWriteString(buf, key)
 	}
+}
+
+// writeStringToBuf takes key, value and additional options to write to the buffer in logfmt.
+func writeStringToBuf(buf *byteBuffer, key, val string, lvl Level, color, space bool) {
+	writeKeyToBuf(buf, key, lvl, color)
 
 	buf.AppendByte('=')
 	escapeAndWriteString(buf, val)
@@ -310,11 +318,7 @@ func writeCallerToBuf(buf *byteBuffer, key string, depth int, lvl Level, color, 
 
 // writeToBuf takes key, value and additional options to write to the buffer in logfmt.
 func writeToBuf(buf *byteBuffer, key string, val interface{}, lvl Level, color, space bool) {
-	if color {
-		escapeAndWriteString(buf, getColoredKey(key, lvl))
-	} else {
-		escapeAndWriteString(buf, key)
-	}
+	writeKeyToBuf(buf, key, lvl, color)
 
 	buf.AppendByte('=')
 
@@ -372,7 +376,7 @@ func getColoredKey(k string, lvl Level) string {
 
 // checkEscapingRune returns true if the rune is to be escaped.
 func checkEscapingRune(r rune) bool {
-	return r == '=' || r == ' ' || r == '"' || r == utf8.RuneError
+	return r < 0x20 || r == '=' || r == ' ' || r == '"' || r == utf8.RuneError
 }
 
 // writeQuotedString quotes a string before writing to the buffer.
